@@ -1,18 +1,14 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Pool } from 'pg';
 import type { VideoRecord } from './types';
 
 /**
  * Lists all videos, newest first.
  */
-export const listVideos = async (supabaseClient: SupabaseClient): Promise<VideoRecord[]> => {
-  const { data, error } = await supabaseClient
-    .from('videos')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    throw new Error(`Failed to list videos: ${error.message}`);
-  }
-
-  return (data ?? []) as VideoRecord[];
+export const listVideos = async (pool: Pool): Promise<VideoRecord[]> => {
+  const result = await pool.query<VideoRecord>(
+    `SELECT *
+     FROM videos
+     ORDER BY created_at DESC`,
+  );
+  return result.rows;
 };

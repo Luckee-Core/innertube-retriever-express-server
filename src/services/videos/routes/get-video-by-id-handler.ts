@@ -1,13 +1,12 @@
 import type { Request, Response } from 'express';
-import { getManagedSupabaseClient } from '../../managed';
 import { getVideoById } from '../../../data/videos';
+import { requirePgPool } from '../../../utils/http';
 
 /** GET /videos/:id */
 export const getVideoByIdHandler = async (req: Request, res: Response): Promise<void> => {
   try {
-    const supabase = getManagedSupabaseClient();
-    if (!supabase) {
-      res.status(500).json({ success: false, error: 'Service unavailable' });
+    const pool = requirePgPool(res);
+    if (!pool) {
       return;
     }
     const id = typeof req.params.id === 'string' ? req.params.id.trim() : '';
@@ -15,7 +14,7 @@ export const getVideoByIdHandler = async (req: Request, res: Response): Promise<
       res.status(400).json({ success: false, error: 'Video id is required' });
       return;
     }
-    const video = await getVideoById(supabase, id);
+    const video = await getVideoById(pool, id);
     if (!video) {
       res.status(404).json({ success: false, error: 'Video not found' });
       return;

@@ -4,3 +4,5 @@ export {
   postVideoFromUrlHandler,
   postRefetchTranscriptHandler,
 } from './post-video-from-url-handler';
+export { postGenerateSummaryHandler } from './post-generate-summary-handler';
+export { getLatestSummaryHandler } from './get-latest-summary-handler';

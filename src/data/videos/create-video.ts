@@ -1,39 +1,51 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Pool } from 'pg';
 import type { CreateVideoParams, VideoRecord } from './types';
 
 /**
  * Inserts a new video row.
  */
-export const createVideo = async (
-  supabaseClient: SupabaseClient,
-  params: CreateVideoParams
-): Promise<VideoRecord> => {
-  const now = new Date().toISOString();
-  const { data, error } = await supabaseClient
-    .from('videos')
-    .insert({
-      video_id: params.video_id,
-      video_url: params.video_url,
-      title: params.title ?? null,
-      author: params.author ?? null,
-      raw_transcript: params.raw_transcript ?? null,
-      language_code: params.language_code ?? null,
-      language_label: params.language_label ?? null,
-      is_generated: params.is_generated ?? false,
-      segment_count: params.segment_count ?? 0,
-      segments: params.segments ?? [],
-      status: params.status ?? 'ready',
-      fetch_error_code: params.fetch_error_code ?? null,
-      fetch_error_message: params.fetch_error_message ?? null,
-      created_at: now,
-      updated_at: now,
-    })
-    .select()
-    .single();
+export const createVideo = async (pool: Pool, params: CreateVideoParams): Promise<VideoRecord> => {
+  const result = await pool.query<VideoRecord>(
+    `INSERT INTO videos (
+      video_id,
+      video_url,
+      title,
+      author,
+      raw_transcript,
+      language_code,
+      language_label,
+      is_generated,
+      segment_count,
+      segments,
+      status,
+      fetch_error_code,
+      fetch_error_message,
+      created_at,
+      updated_at
+    )
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, now(), now())
+    RETURNING *`,
+    [
+      params.video_id,
+      params.video_url,
+      params.title ?? null,
+      params.author ?? null,
+      params.raw_transcript ?? null,
+      params.language_code ?? null,
+      params.language_label ?? null,
+      params.is_generated ?? false,
+      params.segment_count ?? 0,
+      JSON.stringify(params.segments ?? []),
+      params.status ?? 'ready',
+      params.fetch_error_code ?? null,
+      params.fetch_error_message ?? null,
+    ],
+  );
 
-  if (error) {
-    throw new Error(`Failed to create video: ${error.message}`);
+  const row = result.rows[0];
+  if (!row) {
+    throw new Error('Failed to create video: no row returned');
   }
 
-  return data as VideoRecord;
+  return row;
 };

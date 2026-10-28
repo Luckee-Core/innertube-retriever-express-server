@@ -1,0 +1,2 @@
+-- Video transcript summary — request / exchange / response ledger
+-- Canonical DDL: migrations/setup.sql (lines 30–77)

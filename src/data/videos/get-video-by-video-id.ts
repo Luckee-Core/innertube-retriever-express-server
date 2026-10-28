@@ -1,22 +1,19 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Pool } from 'pg';
 import type { VideoRecord } from './types';
 
 /**
  * Fetches a video by YouTube video id (11-char).
  */
 export const getVideoByVideoId = async (
-  supabaseClient: SupabaseClient,
-  videoId: string
+  pool: Pool,
+  videoId: string,
 ): Promise<VideoRecord | null> => {
-  const { data, error } = await supabaseClient
-    .from('videos')
-    .select('*')
-    .eq('video_id', videoId)
-    .maybeSingle();
-
-  if (error) {
-    throw new Error(`Failed to fetch video by video_id: ${error.message}`);
-  }
-
-  return (data as VideoRecord | null) ?? null;
+  const result = await pool.query<VideoRecord>(
+    `SELECT *
+     FROM videos
+     WHERE video_id = $1
+     LIMIT 1`,
+    [videoId],
+  );
+  return result.rows[0] ?? null;
 };

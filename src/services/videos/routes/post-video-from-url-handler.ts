@@ -1,5 +1,4 @@
 import type { Request, Response } from 'express';
-import { getManagedSupabaseClient } from '../../managed';
 import {
   createVideo,
   getVideoById,
@@ -12,6 +11,7 @@ import {
   YoutubeTranscriptFetchError,
   type YoutubeTranscriptFetchErrorCode,
 } from '../../../services/youtube-transcripts';
+import { requirePgPool } from '../../../utils/http';
 
 const transcriptErrorStatus = (code: YoutubeTranscriptFetchErrorCode): number => {
   switch (code) {
@@ -33,9 +33,8 @@ const transcriptErrorStatus = (code: YoutubeTranscriptFetchErrorCode): number =>
  */
 export const postVideoFromUrlHandler = async (req: Request, res: Response): Promise<void> => {
   try {
-    const supabase = getManagedSupabaseClient();
-    if (!supabase) {
-      res.status(500).json({ success: false, error: 'Service unavailable' });
+    const pool = requirePgPool(res);
+    if (!pool) {
       return;
     }
 
@@ -67,7 +66,7 @@ export const postVideoFromUrlHandler = async (req: Request, res: Response): Prom
       return;
     }
 
-    const existing = await getVideoByVideoId(supabase, videoId);
+    const existing = await getVideoByVideoId(pool, videoId);
     if (existing) {
       res.status(200).json({ success: true, data: existing, message: 'Video already exists' });
       return;
@@ -88,7 +87,7 @@ export const postVideoFromUrlHandler = async (req: Request, res: Response): Prom
       throw e;
     }
 
-    const video = await createVideo(supabase, {
+    const video = await createVideo(pool, {
       video_id: result.videoId,
       video_url: result.videoUrl,
       title: result.title ?? null,
@@ -117,9 +116,8 @@ export const postVideoFromUrlHandler = async (req: Request, res: Response): Prom
  */
 export const postRefetchTranscriptHandler = async (req: Request, res: Response): Promise<void> => {
   try {
-    const supabase = getManagedSupabaseClient();
-    if (!supabase) {
-      res.status(500).json({ success: false, error: 'Service unavailable' });
+    const pool = requirePgPool(res);
+    if (!pool) {
       return;
     }
 
@@ -129,7 +127,7 @@ export const postRefetchTranscriptHandler = async (req: Request, res: Response):
       return;
     }
 
-    const existing = await getVideoById(supabase, id);
+    const existing = await getVideoById(pool, id);
     if (!existing) {
       res.status(404).json({ success: false, error: 'Video not found' });
       return;
@@ -159,7 +157,7 @@ export const postRefetchTranscriptHandler = async (req: Request, res: Response):
       throw e;
     }
 
-    const video = await updateVideo(supabase, id, {
+    const video = await updateVideo(pool, id, {
       video_url: result.videoUrl,
       title: result.title ?? null,
       author: result.author ?? null,

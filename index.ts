@@ -16,8 +16,8 @@ const PORT = Number(process.env.PORT) || 3048;
 /**
  * Bootstraps Express: init managed clients, mount routes, start listening.
  */
-const bootstrap = async (): Promise<void> => {
-  await initManagedClients();
+const bootstrap = (): void => {
+  initManagedClients();
 
   const app = express();
 
@@ -36,6 +36,6 @@ const bootstrap = async (): Promise<void> => {
   });
 };
 
-void bootstrap();
+bootstrap();
 
 export default express();

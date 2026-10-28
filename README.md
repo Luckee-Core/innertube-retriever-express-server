@@ -1,152 +1,78 @@
-# Express Server Template
+# Innertube Retriever Express Server
 
-A production-ready Express API server template with TypeScript, perfect for quickly spinning up new backend services.
+Express API for YouTube InnerTube transcript fetch and local video library persistence.
 
-## Features
+Default port: **3048** (Luckee Hub uses the same when launching Innertube).
 
-- ✅ **TypeScript** - Full type safety and modern JS features
-- ✅ **Express.js** - Fast, minimalist web framework
-- ✅ **CORS** - Configured for cross-origin requests
-- ✅ **Hot Reload** - Nodemon for development
-- ✅ **Health Checks** - Built-in health endpoints
-- ✅ **Error Handling** - Centralized error middleware
-- ✅ **Clean Structure** - Organized, scalable file structure
+## Quick start
 
-## Quick Start
+### 1. Postgres
 
-### 1. Create a New Project from This Template
+Use a local database named `innertube` (Homebrew Postgres 16 is typical):
 
-**Using GitHub CLI:**
 ```bash
-gh repo create my-new-api --template trouthouse-tech/express-server-template --private --clone
-cd my-new-api
+brew services start postgresql@16
+createdb innertube   # skip if it already exists
 ```
 
-**Using degit:**
-```bash
-npx degit trouthouse-tech/express-server-template my-new-api
-cd my-new-api
-git init
-```
+### 2. Express
 
-### 2. Install Dependencies
 ```bash
+cp .env.example .env
+# Set DATABASE_URL=postgresql://YOUR_MAC_USERNAME@127.0.0.1:5432/innertube
+psql "$DATABASE_URL" -f migrations/setup.sql
 npm install
-```
-
-### 3. Run Development Server
-```bash
 npm run dev
 ```
 
-Server will start on `http://localhost:3000`
+Health: `curl http://localhost:3048/api/health`
 
-### 4. Test It
-```bash
-curl http://localhost:3000
-# {"status":"ok","message":"TroutHouseTech Express Server is running",...}
-```
+### 3. Web companion
 
-## Available Endpoints
+See [innertube-web](https://github.com/Luckee-Core/innertube-web). Set `NEXT_PUBLIC_INNERTUBE_EXPRESS_URL=http://localhost:3048`.
 
-- `GET /` - Health check
-- `GET /api/health` - Health check with detailed info
+With Luckee Hub, use the project **Setup database** flow or the steps above, then **Run** (web often on port **3049**).
 
-## Project Structure
+## API overview
 
-```
-express-server-template/
-├── index.ts                 # Main entry point
-├── src/
-│   └── services/
-│       ├── middleware/      # Express middleware
-│       │   ├── setup-early-middleware.ts
-│       │   ├── setup-error-handling.ts
-│       │   └── index.ts
-│       ├── health/          # Health check routes
-│       │   ├── create-health-router.ts
-│       │   └── index.ts
-│       └── server/          # Server startup logic
-│           ├── start-server.ts
-│           └── index.ts
-├── package.json
-├── tsconfig.json
-└── .gitignore
-```
+| Mount | Purpose |
+|-------|---------|
+| `GET /api/health` | Liveness (no database) |
+| `POST /api/transcript` | Fetch transcript only (no database) |
+| `GET /api/data/videos` | List saved videos |
+| `POST /api/data/videos/from-url` | Fetch transcript + persist |
+| `GET /api/data/videos/:id` | Single video |
+| `POST /api/data/videos/:id/refetch-transcript` | Re-fetch and update |
+| `POST /api/data/videos/:id/generate-summary` | Generate structured transcript summary |
+| `GET /api/data/videos/:id/summary/latest` | Latest completed summary (or `data: null`) |
+| `GET /api/data/ai-prompts/list` | Versioned summary flow prompts (read-only) |
+| `GET /api/data/exchange-registry/list?limit=` | Registry-backed AI exchanges with estimated USD |
 
-## Environment Variables
+**Existing databases:** after `setup.sql`, also run `psql "$DATABASE_URL" -f migrations/004_ai_prompts_and_exchange_registry.sql` for prompts, registry, and cost rates. Fresh `setup.sql` includes the same DDL.
 
-Create a `.env` file in the root directory:
+After pulling, on DBs that had transcript chat: `psql "$DATABASE_URL" -f migrations/drop_video_transcript_chat.sql` then `psql "$DATABASE_URL" -f migrations/setup.sql`.
 
-```env
-PORT=3000
-NODE_ENV=development
-```
+## Environment
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `DATABASE_URL` | Yes | Postgres connection string |
+| `ANTHROPIC_API_KEY` | For summary | Server-only; Generate summary |
+| `PORT` | No | Default `3048` |
+| `PG_POOL_MAX` | No | Pool size (default `10`) |
+| `TRANSCRIPT_SUMMARY_MODEL` | No | Default `claude-sonnet-4-6` |
+| `TRANSCRIPT_SUMMARY_TEMPERATURE` | No | Default `0.2` |
+| `TRANSCRIPT_SUMMARY_MAX_TOKENS` | No | Default `8192` |
+| `TRANSCRIPT_SUMMARY_MAX_TRANSCRIPT_CHARS` | No | Default `120000` |
+
+Each **Generate summary** click creates a new three-table ledger row; the UI shows the latest completed result only.
 
 ## Scripts
 
-- `npm run dev` - Start development server with hot reload
-- `npm start` - Start production server
-- `npm run build` - Compile TypeScript to JavaScript
-- `npm run build:watch` - Watch mode compilation
-
-## Adding New Routes
-
-1. Create a new router in `src/services/`:
-
-```typescript
-// src/services/my-feature/create-my-router.ts
-import { Router, Request, Response } from 'express';
-
-export const createMyRouter = (): Router => {
-  const router = Router();
-  
-  router.get('/', (req: Request, res: Response) => {
-    res.json({ message: 'My feature works!' });
-  });
-  
-  return router;
-};
-```
-
-2. Export it in `src/services/my-feature/index.ts`:
-
-```typescript
-export { createMyRouter } from './create-my-router';
-```
-
-3. Mount it in `index.ts`:
-
-```typescript
-import { createMyRouter } from './src/services/my-feature';
-app.use('/api/my-feature', createMyRouter());
-```
-
-## Deployment
-
-### Build for Production
-```bash
-npm run build
-```
-
-### Run Production Build
-```bash
-NODE_ENV=production node dist/index.js
-```
-
-## Architecture Principles
-
-This template follows these conventions:
-- **One function per file** - Each file contains a single, focused function
-- **Factory pattern** - Routers are created via factory functions
-- **Index exports** - Every folder has an `index.ts` for clean imports
-- **Type safety** - Explicit types for all functions and routes
-- **Middleware separation** - Early middleware vs error handling
+- `npm run dev` — development with nodemon
+- `npm start` — ts-node
+- `npm run build` — compile TypeScript
 
 ## License
 
 MIT
-
-## Author
-
-TroutHouseTech
