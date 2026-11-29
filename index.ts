@@ -10,8 +10,20 @@ import { createTranscriptRouter } from './src/routes/create-transcript-router';
 import { createDataRouter } from './src/services/api-data/router';
 import { initManagedClients } from './src/services/managed';
 import { startServer } from './src/services/server';
+import { readPortFromEnvFile } from './src/utils/env/read-port-from-env-file';
 
-const PORT = Number(process.env.PORT) || 3048;
+const portFromFile = readPortFromEnvFile();
+const PORT = portFromFile ?? (Number(process.env.PORT) || 3048);
+
+if (
+  portFromFile !== null &&
+  process.env.PORT !== undefined &&
+  String(process.env.PORT) !== String(portFromFile)
+) {
+  console.warn(
+    `⚠️ [config] Using PORT=${portFromFile} from .env (ignoring shell PORT=${process.env.PORT})`,
+  );
+}
 
 /**
  * Bootstraps Express: init managed clients, mount routes, start listening.
